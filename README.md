@@ -21,8 +21,10 @@ among them, can be read module-for-module the same way.
 make check
 ```
 
-It also runs on every push and pull request, and once a week on its own, against both
-`clang` and `gcc` on x86-64 and arm64 — so a toolchain change that breaks the check
+The C reference builds with `clang` by default. With only gcc installed: `make check CC=gcc`.
+
+It also runs on every push and pull request, and once a week on its own, with `clang` and
+`gcc` on x86-64 and with `gcc` on arm64 — so a toolchain change that breaks the check
 shows up here rather than on your machine.
 
 Builds the C reference (upstream 1.0.8) and the Rust port, runs both over the corpus, and requires
