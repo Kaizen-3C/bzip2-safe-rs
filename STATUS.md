@@ -5,7 +5,8 @@ commands (compress + decompress, `small=0`/`small=1`, valid + malformed streams)
 across the whole codec.
 
 - **Envelope (widened 2026-12-18):** every level 1-9, inputs from 1 byte to exactly one full block, so both
-  block sorts run (fallbackSort below 10,000 bytes, mainSort from 10,000 up); multi-block inputs at every level;
+  block sorts run (fallbackSort below 10,000 bytes, mainSort from 10,000 up, sizes taken after bzip2's initial
+  run-length pass); multi-block inputs at every level;
   truncated and bit-flipped streams, including multi-block streams the port did not produce. The driver reads
   lines whole, takes up to 4 MiB of input, and ends every compressed and decompressed output line with an FNV-1a
   64 hash of the whole output, so long outputs are compared in full, not only by their printed prefix. The

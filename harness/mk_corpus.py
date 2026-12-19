@@ -9,13 +9,18 @@ Part 1 is the original 265 commands, first and unchanged.
 
 Part 2 (added 2026-12-18) covers the whole single-block range at every level 1-9, alternating small 0/1: inputs
 from 1 byte up to exactly one full block (nblockMAX = level * 100000 - 19 bytes), so both of bzip2's block sorts
-run (fallbackSort below 10,000 bytes, mainSort at and above it, and the fallback that mainSort takes on highly
-repetitive input), over four data kinds (random, skewed text, mostly-zero, mixed run lengths). It then decodes
+run (fallbackSort when the block is below 10,000 bytes, mainSort at and above it, and the fallback that
+mainSort takes on highly repetitive input; the size is the block's after bzip2's initial run-length pass, so
+run-heavy inputs of 10,000 bytes still take fallbackSort), over four data kinds (random, skewed text,
+mostly-zero, mixed run lengths). It then decodes
 streams that were not produced by the port: truncated and bit-flipped copies of a fixed valid stream, and of a
 multi-block stream from the system libbz2 (via Python's bz2 module, when present), plus invalid levels.
 
-Part 3 (added 2026-12-18) adds MULTI-BLOCK inputs at every level 1-9: one byte over a full block, three blocks
-of text, 2.5 blocks of runs, an RLE run straddling the block boundary, and 3+ random blocks at levels 1-2.
+Part 3 (added 2026-12-18) adds block-boundary and MULTI-BLOCK inputs at every level 1-9: one byte over
+nblockMAX (which bzip2 still fits in ONE block: the pending byte joins the current block), three blocks of text,
+2.5 blocks' worth of runs (the run-length pass shrinks it to a fraction of one block: a long-run case, not a
+multi-block one), an RLE run straddling the block boundary, and 3+ random blocks at levels 1-2. The text,
+boundary-run and random cases are the multi-block ones.
 
 The driver prints a whole-output hash on every C and D line (see c/driver.c), so long outputs are compared in
 full, not only by their printed prefix."""
@@ -150,12 +155,12 @@ for lv in (0, 10, -5, 100):
 r3 = random.Random(20261219)
 for lv in range(1, 10):
     nmax = lv * 100_000 - 19
-    out.append(f"R {lv} 0 {r3.randbytes(nmax + 1).hex()}")                          # one byte over: 2nd block of 1
+    out.append(f"R {lv} 0 {r3.randbytes(nmax + 1).hex()}")                          # nblockMAX+1: one block
     out.append(f"R {lv} 1 {bytes(r3.choices(TEXT, k=2 * nmax + 5)).hex()}")          # 3 blocks, text
     run = bytearray()
     while len(run) < nmax * 5 // 2:
         run += bytes([r3.getrandbits(8)]) * r3.choice((1, 2, 3, 4, 5, 250, 255, 256, 300))
-    out.append(f"R {lv} {lv % 2} {bytes(run[:nmax * 5 // 2]).hex()}")               # 2.5 blocks of runs
+    out.append(f"R {lv} {lv % 2} {bytes(run[:nmax * 5 // 2]).hex()}")               # long runs (one block after RLE)
     out.append(f"R {lv} 0 {(r3.randbytes(nmax - 3) + b'A' * 300 + r3.randbytes(5_000)).hex()}")  # run across boundary
 for lv in (1, 2):
     out.append(f"R {lv} {lv - 1} {r3.randbytes(lv * 300_000 + 777).hex()}")          # 3+ random blocks

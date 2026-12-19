@@ -70,7 +70,8 @@ and each of them against `decompress.c`.
   equivalence.
 - Performance is **not** a claim. The port is much slower than the C reference on full-block and
   multi-block inputs at levels 5–9. Over the whole `make check` corpus it
-  takes about 25 times as long as the C. The claim is identical output, not speed.
+  takes about 200 times as long as the C (about 24 minutes against about 7.5 seconds, measured 2026-12-19).
+  The claim is identical output, not speed.
 - Scope is the **codec buffer API**; the full stream/file API is not part of this port.
 
 ## License
