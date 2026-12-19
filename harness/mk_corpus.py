@@ -3,7 +3,22 @@
 
 Every line is a command (see c/driver.c). Coverage is deliberately broad — both the standard (small=0) and
 low-memory (small=1) decode paths, a range of block sizes including multi-block inputs, varied entropy, plus
-malformed streams and invalid parameters so error codes are compared too. Deterministic (seeded)."""
+malformed streams and invalid parameters so error codes are compared too. Deterministic (seeded).
+
+Part 1 is the original 265 commands, first and unchanged.
+
+Part 2 (added 2026-12-18) covers the whole single-block range at every level 1-9, alternating small 0/1: inputs
+from 1 byte up to exactly one full block (nblockMAX = level * 100000 - 19 bytes), so both of bzip2's block sorts
+run (fallbackSort below 10,000 bytes, mainSort at and above it, and the fallback that mainSort takes on highly
+repetitive input), over four data kinds (random, skewed text, mostly-zero, mixed run lengths). It then decodes
+streams that were not produced by the port: truncated and bit-flipped copies of a fixed valid stream, and of a
+multi-block stream from the system libbz2 (via Python's bz2 module, when present), plus invalid levels.
+
+Part 3 (added 2026-12-18) adds MULTI-BLOCK inputs at every level 1-9: one byte over a full block, three blocks
+of text, 2.5 blocks of runs, an RLE run straddling the block boundary, and 3+ random blocks at levels 1-2.
+
+The driver prints a whole-output hash on every C and D line (see c/driver.c), so long outputs are compared in
+full, not only by their printed prefix."""
 import random
 
 r = random.Random(20260801)
@@ -63,5 +78,86 @@ for sm in (0, 1):
 out.append("P 0 0 " + b"abc".hex())
 out.append("P 10 0 " + b"abc".hex())
 out.append("P -1 0 -")
+
+
+# ---- part 2: the whole single-block range at every level (both sort paths), plus decoding foreign streams ----
+r2 = random.Random(20261218)
+TEXT = b"etaoin shrdlu\n"
+
+
+def rnd2(n):
+    return r2.randbytes(n)
+
+
+def gens(n):
+    yield rnd2(n)                                                     # incompressible
+    yield bytes(r2.choices(TEXT, k=n))                                # skewed text
+    yield bytes(r2.choices(b"\x00\x00\x00\x00\x01\xff", k=n))           # mostly zero
+    run = bytearray()                                                 # mixed run lengths (RLE1 regimes)
+    while len(run) < n:
+        run += bytes([r2.getrandbits(8)]) * r2.choice((1, 2, 3, 4, 5, 250, 256))
+    yield bytes(run[:n])
+
+
+for lv in range(1, 10):
+    nmax = lv * 100_000 - 19
+    for n in (1, 2, 37, 999, 5_000, 9_999, 10_000, 12_345, 50_000, nmax // 4, nmax):
+        for i, d in enumerate(gens(n)):
+            out.append(f"R {lv} {(i + n) % 2} {d.hex()}")
+    # a highly repetitive full block: mainSort gives up past its work budget and falls back
+    out.append(f"R {lv} {lv % 2} {(b'AB' * (nmax // 2 + 1))[:nmax].hex()}")
+    out.append(f"R {lv} {(lv + 1) % 2} {(bytes([7, 7, 7, 9]) * (nmax // 4 + 1))[:nmax].hex()}")
+
+# a fixed valid stream (b"Hello, bzip2 bake-off. " * 300 at -9), embedded so this part needs no local libbz2
+base = bytes.fromhex(
+    "425a6839314159265359f89b20780004af9d80400710000040332cc0102000902980026814aa8c8c4f4d3536291b948d8a464a4745"
+    "23f148f0a4705230523d0a464a460a47c291c148d148c948e8a468523c291a2918291fc5dc914e14243e26c81e00")
+for sm in (0, 1):
+    out.append(f"D 0 {sm} {base.hex()}")
+    out.append(f"D 0 {sm} {(base + base).hex()}")                   # two streams back to back
+    out.append(f"D 0 {sm} {(base + b'TRAILING').hex()}")
+for cut in (1, 3, 4, 10, 14, 20, len(base) // 2, len(base) - 1):
+    for sm in (0, 1):
+        out.append(f"D 0 {sm} {base[:cut].hex()}")
+for k in range(80):
+    b = bytearray(base)
+    b[r2.randrange(4, len(b))] ^= 1 << r2.randrange(8)
+    out.append(f"D 0 {k % 2} {bytes(b).hex()}")
+
+# multi-block streams from the system libbz2, decoded by both sides (skipped if Python lacks bz2)
+try:
+    import bz2
+except ImportError:
+    bz2 = None
+if bz2 is not None:
+    for lv in (1, 5, 9):
+        nmax = lv * 100_000 - 19
+        plain = bytes(r2.choices(TEXT, k=2 * nmax + 1234))
+        st = bz2.compress(plain, lv)
+        for sm in (0, 1):
+            out.append(f"D 0 {sm} {st.hex()}")
+        for cut in (len(st) // 3, len(st) // 2, len(st) - 1):
+            out.append(f"D 0 {cut % 2} {st[:cut].hex()}")
+        for k in range(6):
+            b = bytearray(st)
+            b[r2.randrange(4, len(b))] ^= 1 << r2.randrange(8)
+            out.append(f"D 0 {k % 2} {bytes(b).hex()}")
+
+for lv in (0, 10, -5, 100):
+    out.append(f"P {lv} 0 {b'xyz'.hex()}")
+
+# ---- part 3: MULTI-BLOCK at every level. nblockMAX = level * 100000 - 19 bytes per block. ----
+r3 = random.Random(20261219)
+for lv in range(1, 10):
+    nmax = lv * 100_000 - 19
+    out.append(f"R {lv} 0 {r3.randbytes(nmax + 1).hex()}")                          # one byte over: 2nd block of 1
+    out.append(f"R {lv} 1 {bytes(r3.choices(TEXT, k=2 * nmax + 5)).hex()}")          # 3 blocks, text
+    run = bytearray()
+    while len(run) < nmax * 5 // 2:
+        run += bytes([r3.getrandbits(8)]) * r3.choice((1, 2, 3, 4, 5, 250, 255, 256, 300))
+    out.append(f"R {lv} {lv % 2} {bytes(run[:nmax * 5 // 2]).hex()}")               # 2.5 blocks of runs
+    out.append(f"R {lv} 0 {(r3.randbytes(nmax - 3) + b'A' * 300 + r3.randbytes(5_000)).hex()}")  # run across boundary
+for lv in (1, 2):
+    out.append(f"R {lv} {lv - 1} {r3.randbytes(lv * 300_000 + 777).hex()}")          # 3+ random blocks
 
 print("\n".join(out))

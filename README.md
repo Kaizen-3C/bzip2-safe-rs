@@ -29,7 +29,7 @@ Builds the C reference (upstream 1.0.8) and the Rust port, runs both over the co
 byte-for-byte identical output:
 
 ```
-PASS: Rust port byte-identical to bzip2 1.0.8 over 265 commands
+PASS: Rust port byte-identical to bzip2 1.0.8 over 856 commands
       (compress + decompress, small=0 and small=1, valid + malformed streams; 0 unsafe)
 ```
 
