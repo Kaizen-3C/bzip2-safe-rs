@@ -45,7 +45,7 @@ only with the body truncated, garbage after valid magic under `small=1`, and raw
 **Determinism gate.** The C reference is run twice over the whole envelope before any comparison is
 accepted; the two passes must be identical. A reference that is not deterministic cannot be a reference.
 
-*(The 265-command corpus behind `make check` is broader still — this envelope is the whole-project
+*(The 856-command corpus behind `make check` is broader still — this envelope is the whole-project
 integration set, not the ceiling.)*
 
 ## 3 · ⭐ What the whole-project differential caught

@@ -29,7 +29,7 @@ Builds the C reference (upstream 1.0.8) and the Rust port, runs both over the co
 byte-for-byte identical output:
 
 ```
-PASS: Rust port byte-identical to bzip2 1.0.8 over 265 commands
+PASS: Rust port byte-identical to bzip2 1.0.8 over 856 commands
       (compress + decompress, small=0 and small=1, valid + malformed streams; 0 unsafe)
 PASS: byte-identical over 12 selector-count regression commands (up to 32767 declared)
 ```
@@ -69,7 +69,10 @@ and each of them against `decompress.c`.
 
 - This is an empirical **differential** proof (byte-identical over a broad corpus), not a formal proof of
   equivalence.
-- Performance is **near** the C reference, not a claim to beat it.
+- Performance is **not** a claim. The port is much slower than the C reference on full-block and
+  multi-block inputs at levels 5–9. Over the whole `make check` corpus it
+  takes about 200 times as long as the C (about 24 minutes against about 7.5 seconds, measured 2026-12-19).
+  The claim is identical output, not speed.
 - Scope is the **codec buffer API**; the full stream/file API is not part of this port.
 
 ## License
