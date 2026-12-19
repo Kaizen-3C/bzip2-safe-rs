@@ -291,8 +291,11 @@ pub fn BZ2_decompress(s: &mut DState, strm: &mut crate::bzlib_private::bz_stream
                     jj += 1;
                     if jj >= nGroups { save_and_return!(BZ_DATA_ERROR); }
                 }
-                s.selectorMtf[ii] = jj as u8;
+                // As decompress.c 1.0.8 does: more than BZ_MAX_SELECTORS selectors are never used, but some
+                // encoders "round up" the count, so read the extra ones and ignore them.
+                if ii < BZ_MAX_SELECTORS { s.selectorMtf[ii] = jj as u8; }
             }
+            if nSelectors > BZ_MAX_SELECTORS as i32 { nSelectors = BZ_MAX_SELECTORS as i32; }
             for v in 0..(nGroups as usize) { pos[v] = v as u8; }
             for ii in 0..(nSelectors as usize) {
                 let mut v = s.selectorMtf[ii] as usize;
