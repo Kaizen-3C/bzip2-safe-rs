@@ -5,8 +5,14 @@ set -u
 REF=_b/ref
 PORT=target/release/rdp
 
-python3 harness/mk_corpus.py > _b/corpus.txt
+for b in "$REF" "$PORT"; do
+    [ -x "$b" ] || { echo "FAIL: $b is not built (run make check)"; exit 1; }
+done
+# A generator failure (e.g. an older Python) would leave an empty corpus, two empty outputs, and a false
+# "PASS over 0 commands". Fail instead.
+python3 harness/mk_corpus.py > _b/corpus.txt || { echo "FAIL: harness/mk_corpus.py failed"; exit 1; }
 n=$(wc -l < _b/corpus.txt | tr -d ' ')
+[ "$n" -gt 0 ] || { echo "FAIL: the generated corpus is empty"; exit 1; }
 
 "$REF"  < _b/corpus.txt > _b/out_c.txt
 "$PORT" < _b/corpus.txt > _b/out_rust.txt
