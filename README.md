@@ -31,6 +31,7 @@ byte-for-byte identical output:
 ```
 PASS: Rust port byte-identical to bzip2 1.0.8 over 265 commands
       (compress + decompress, small=0 and small=1, valid + malformed streams; 0 unsafe)
+PASS: byte-identical over 12 selector-count regression commands (up to 32767 declared)
 ```
 
 For how the port was structured — the leaf-first dependency schedule, the integration envelope, and the two

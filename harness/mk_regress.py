@@ -10,6 +10,8 @@ check the Rust port panicked on any block declaring more than 18002 selectors. T
     original payload.
   - A TRUNCATED stream declaring 32767 selectors (the shape of the CVE-2019-12900 trigger): every selector
     is read, then the input runs out. 1.0.8 returns BZ_UNEXPECTED_EOF.
+  - A stream declaring 18003 selectors whose LAST one (index 18002, past the ones kept) is invalid
+    (j reaches nGroups). 1.0.8 still checks ignored selectors and returns BZ_DATA_ERROR.
 
 The file is generated once and committed, so `make check` does not depend on the local libbz2's compressor.
 Regenerate with:  python3 harness/mk_regress.py > harness/regress_selectors.txt
@@ -28,11 +30,12 @@ def stream_bits():
 
 
 def selector_field(bits):
-    """Return (position of the 15-bit nSelectors field, nSelectors, position after the selectors)."""
+    """Return (nGroups, position of the 15-bit nSelectors field, nSelectors, position after the selectors)."""
     p = 32 + 48 + 32 + 1 + 24                    # 'BZh9', block magic, block CRC, randomised bit, origPtr
     in_use16 = bits[p:p + 16]
     p += 16 + 16 * in_use16.count("1")
-    p += 3                                       # nGroups
+    n_groups = int(bits[p:p + 3], 2)
+    p += 3
     nsel_pos = p
     nsel = int(bits[p:p + 15], 2)
     p += 15
@@ -40,7 +43,7 @@ def selector_field(bits):
         while bits[p] == "1":
             p += 1
         p += 1
-    return nsel_pos, nsel, p
+    return n_groups, nsel_pos, nsel, p
 
 
 def to_hex(bits):
@@ -50,7 +53,7 @@ def to_hex(bits):
 
 def main():
     bits = stream_bits()
-    nsel_pos, nsel, after = selector_field(bits)
+    n_groups, nsel_pos, nsel, after = selector_field(bits)
     out = []
     for declared in (18001, 18002, 18003, 20006):
         extra = declared - nsel
@@ -62,8 +65,17 @@ def main():
     # Truncated: declare 32767 selectors, supply them all, then stop.
     declared = 32767
     trunc = bits[:nsel_pos] + f"{declared:015b}" + bits[nsel_pos + 15:after] + "0" * (declared - nsel)
+    # The zero padding to a byte must be shorter than the 5-bit read that follows the selectors, or the
+    # result would be a different error than BZ_UNEXPECTED_EOF.
+    assert -len(trunc) % 8 < 5, "padding would be read as data"
     out.append(f"D 0 0 {to_hex(trunc)}")
     out.append(f"D 0 1 {to_hex(trunc)}")
+    # An ignored selector that is still invalid: 18003 declared, the last one unary with j reaching nGroups.
+    declared = 18003
+    bad = (bits[:nsel_pos] + f"{declared:015b}" + bits[nsel_pos + 15:after]
+           + "0" * (declared - nsel - 1) + "1" * n_groups + bits[after:])
+    out.append(f"D 0 0 {to_hex(bad)}")
+    out.append(f"D 0 1 {to_hex(bad)}")
     print("\n".join(out))
 
 

@@ -21,6 +21,8 @@ echo "      (compress + decompress, small=0 and small=1, valid + malformed strea
 
 # Regression: blocks declaring more selectors than BZ_MAX_SELECTORS (see harness/mk_regress.py).
 # A fixed, committed command file, so it does not change the corpus count above.
+rm -f _b/reg_c.txt _b/reg_rust.txt _b/reg_rust.err
+[ -s harness/regress_selectors.txt ] || { echo "FAIL: harness/regress_selectors.txt is missing or empty"; exit 1; }
 r=$(wc -l < harness/regress_selectors.txt | tr -d ' ')
 "$REF"  < harness/regress_selectors.txt > _b/reg_c.txt
 "$PORT" < harness/regress_selectors.txt > _b/reg_rust.txt 2> _b/reg_rust.err
